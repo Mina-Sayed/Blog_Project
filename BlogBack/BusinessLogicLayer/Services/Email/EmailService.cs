@@ -41,7 +41,7 @@ public class EmailService : IEmailService
         using var client = new SmtpClient();
         await client.ConnectAsync(_emailSettings.Server, _emailSettings.Port, SecureSocketOptions.StartTls);
         await client.AuthenticateAsync(Encoding.UTF8,
-            new NetworkCredential(_emailSettings.SenderEmail, _emailSettings.Password));
+            new NetworkCredential(_emailSettings.AuthUsername, _emailSettings.Password));
         await client.SendAsync(FormatOptions.Default, new SendRequest(message));
         await client.DisconnectAsync(true);
     }

@@ -33,10 +33,21 @@ public class PostsController : ControllerBase
     }
 
     [AllowAnonymous]
-    [HttpGet("{id}")]
+    [HttpGet("{id:int}")]
     public async Task<IActionResult> GetPostById(int id)
     {
         var post = await _postService.GetPostByIdAsync(id);
+        if (post == null)
+            return NotFound(new { message = "Post not found" });
+
+        return Ok(ApiResponse<object>.SuccessResult(post));
+    }
+
+    [AllowAnonymous]
+    [HttpGet("{slug}")]
+    public async Task<IActionResult> GetPostBySlug(string slug)
+    {
+        var post = await _postService.GetPostBySlugAsync(slug);
         if (post == null)
             return NotFound(new { message = "Post not found" });
 

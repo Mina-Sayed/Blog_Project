@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../i18n';
+import { useSiteSettings } from '../../context/SiteSettingsContext';
 import { ROUTES } from '../../config/routes';
 import { applySeo } from '../../lib/seo';
 import { AuthShell } from '../../components/layout/AuthShell';
@@ -9,11 +10,13 @@ import { Alert, Button, Input, PasswordInput } from '../../components/ui';
 
 export default function Login() {
   const { t } = useLanguage();
+  const { settings } = useSiteSettings();
+  const siteName = settings?.siteName || t('app.name');
 
   useEffect(() => {
     // Private route: keep crawlers out of the head.
-    applySeo({ title: `${t('auth.signInPage')} · ${t('app.name')}`, noindex: true });
-  }, [t]);
+    applySeo({ title: `${t('auth.signInPage')} · ${siteName}`, noindex: true });
+  }, [t, siteName]);
 
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
@@ -33,8 +36,15 @@ export default function Login() {
     try {
       await login(formData);
       navigate(ROUTES.HOME);
-    } catch {
-      setError(t('auth.invalidCredentials'));
+    } catch (err) {
+      // The API only reveals the unconfirmed-email state after a correct
+      // password; surface that case specifically, keep the rest generic.
+      const serverMessage = err?.response?.data?.message || '';
+      setError(
+        serverMessage.includes('confirm your email')
+          ? t('auth.confirmEmailFirst')
+          : t('auth.invalidCredentials'),
+      );
     } finally {
       setLoading(false);
     }
@@ -45,15 +55,26 @@ export default function Login() {
       title={t('auth.loginTitle')}
       description={t('auth.loginDesc')}
       footer={
-        <p>
-          {t('auth.forgotPassword')}{' '}
-          <Link
-            to={ROUTES.FORGOT_PASSWORD}
-            className="font-medium text-accent underline-offset-4 hover:underline"
-          >
-            {t('auth.resetIt')}
-          </Link>
-        </p>
+        <div className="space-y-2">
+          <p>
+            {t('auth.noAccount')}{' '}
+            <Link
+              to={ROUTES.REGISTER}
+              className="font-medium text-accent underline-offset-4 hover:underline"
+            >
+              {t('auth.createAccount')}
+            </Link>
+          </p>
+          <p>
+            {t('auth.forgotPassword')}{' '}
+            <Link
+              to={ROUTES.FORGOT_PASSWORD}
+              className="font-medium text-accent underline-offset-4 hover:underline"
+            >
+              {t('auth.resetIt')}
+            </Link>
+          </p>
+        </div>
       }
     >
       <form onSubmit={handleSubmit} className="space-y-5">

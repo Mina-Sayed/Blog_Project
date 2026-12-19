@@ -33,7 +33,13 @@ Create two services (any PaaS: Railway / Render / Fly / Cloud Run) plus a manage
 | `Frontend__Origin` | `https://<public-domain>` | CORS + reset-password link base. Leave until the domain exists. |
 | `ForwardedHeaders__Enabled` | `true` | The platform terminates TLS in front of the app. |
 | `Seed__DefaultPassword` | *(set only for a fresh install)* | Seeded admin users. Must be ≥ 12 chars with digit/upper/lower. Remove afterwards. |
-| `EmailSettings__*` | *(deferred)* | SMTP is intentionally unconfigured; forgot-password answers "Email sending is not configured". |
+| `EmailSettings__Server` | `smtp-relay.brevo.com` | Example uses Brevo's free SMTP relay (300 emails/day). |
+| `EmailSettings__Port` | `2525` | Use 2525 where the host blocks 587/465 (Render free does); Brevo accepts STARTTLS there. |
+| `EmailSettings__Username` | Brevo SMTP login | Relay providers authenticate with a login that differs from the sender address. Leave empty for Gmail-style setups. |
+| `EmailSettings__Password` | Brevo SMTP key | Keep in the host's secret store. |
+| `EmailSettings__SenderEmail` | verified sender address | Must be verified with the provider. |
+| `EmailSettings__SenderName` | `Blog App` | Display name. |
+| `Auth__RequireEmailConfirmation` | `true` *(after SMTP verified)* | Blocks sign-in until the confirmation link is clicked. Until SMTP is set, forgot-password answers "Email sending is not configured". |
 
 ### Frontend build args
 

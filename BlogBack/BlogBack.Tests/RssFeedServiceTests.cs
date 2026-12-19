@@ -13,6 +13,8 @@ public class RssFeedServiceTests
         new()
         {
             Id = id,
+            Slug = $"post-{id}",
+            Status = DataAccessLayer.Models.PostStatus.Published,
             Title = title,
             Content = content,
             CreatedAt = createdAt,
@@ -46,7 +48,7 @@ public class RssFeedServiceTests
         Assert.Equal(2, items.Count);
 
         Assert.Equal("Hello & welcome", items[0].Element("title")!.Value);
-        Assert.Equal("https://example.com/posts/7", items[0].Element("link")!.Value);
+        Assert.Equal("https://example.com/posts/post-7", items[0].Element("link")!.Value);
         Assert.Equal("urn:blog:post:7", items[0].Element("guid")!.Value);
         Assert.Equal("false", items[0].Element("guid")!.Attribute("isPermaLink")!.Value);
         Assert.Equal("First post & more", items[0].Element("description")!.Value);

@@ -11,11 +11,10 @@ using DataAccessLayer.DTOs.Posts;
 namespace BusinessLogicLayer.Services.Feed;
 
 /// <summary>
-/// Renders the public RSS 2.0 feed. Item links are built from the post id
-/// (/posts/{id}) to match the frontend routes; when slugs land, only
-/// <see cref="PostUrl"/> needs to change. All posts are public today, so the
-/// caller passes the latest posts; a future draft/published status should be
-/// filtered in PostService.GetLatestPostsAsync, not here.
+/// Renders the public RSS 2.0 feed. Item links use the slug URL
+/// (/posts/{slug}); the GUID stays a stable urn:blog:post:{id} so readers
+/// never re-show old posts as new. Drafts are filtered out by the caller
+/// (PostService.GetLatestPostsAsync returns Published posts only).
 /// </summary>
 public class RssFeedService : IRssFeedService
 {
@@ -48,8 +47,8 @@ public class RssFeedService : IRssFeedService
             var item = new XElement("item",
                 new XElement("title", Sanitize(post.Title)),
                 new XElement("link", url),
-                // Stable GUID independent of the URL scheme (id today, slug
-                // later) so readers never re-show old posts as new.
+                // Stable GUID independent of the slug URL so renames never
+                // re-show old posts as new in readers.
                 new XElement("guid", new XAttribute("isPermaLink", "false"),
                     $"urn:blog:post:{post.Id}"),
                 new XElement("pubDate", FormatRfc822(post.CreatedAt)),
@@ -73,7 +72,8 @@ public class RssFeedService : IRssFeedService
         return document.Declaration + document.ToString(SaveOptions.DisableFormatting);
     }
 
-    private static string PostUrl(string origin, PostResponseDto post) => $"{origin}/posts/{post.Id}";
+    private static string PostUrl(string origin, PostResponseDto post) =>
+        $"{origin}/posts/{(string.IsNullOrWhiteSpace(post.Slug) ? post.Id.ToString() : post.Slug)}";
 
     /// <summary>
     /// Drops characters that are illegal in XML 1.0 (control chars etc.),

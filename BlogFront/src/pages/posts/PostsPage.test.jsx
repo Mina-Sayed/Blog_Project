@@ -107,7 +107,7 @@ describe('PostsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Search' }));
 
     await waitFor(() =>
-      expect(postService.getAllPosts).toHaveBeenCalledWith(1, 10, '', 'warm'),
+      expect(postService.getAllPosts).toHaveBeenCalledWith(1, 10, '', 'warm', ''),
     );
     expect(postService.getAllPosts).toHaveBeenCalledTimes(1);
   });
@@ -121,7 +121,7 @@ describe('PostsPage', () => {
 
     await user.selectOptions(screen.getByLabelText(/^Filter by category/), '1');
 
-    await waitFor(() => expect(postService.getAllPosts).toHaveBeenCalledWith(1, 10, 1, ''));
+    await waitFor(() => expect(postService.getAllPosts).toHaveBeenCalledWith(1, 10, 1, '', ''));
     expect(postService.getAllPosts).toHaveBeenCalledTimes(1);
   });
 
@@ -135,7 +135,7 @@ describe('PostsPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Next page' }));
 
-    await waitFor(() => expect(postService.getAllPosts).toHaveBeenCalledWith(2, 10, '', ''));
+    await waitFor(() => expect(postService.getAllPosts).toHaveBeenCalledWith(2, 10, '', '', ''));
   });
 
   it('creates a post from the dialog', async () => {
@@ -156,6 +156,7 @@ describe('PostsPage', () => {
         title: 'Fresh post',
         content: 'Body text',
         categoryId: 1,
+        status: 'Published',
       }),
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -178,6 +179,44 @@ describe('PostsPage', () => {
 
     await waitFor(() => expect(postService.deletePost).toHaveBeenCalledWith(7));
     expect(postService.deletePost).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a draft badge and filters by status for signed-in users', async () => {
+    const user = userEvent.setup();
+    postService.getAllPosts.mockResolvedValue({
+      items: [{ ...post, slug: 'warm-reading', status: 'Draft' }],
+      totalPages: 1,
+    });
+    renderPage({ authenticated: true });
+
+    expect(await screen.findByText('Draft')).toBeInTheDocument();
+
+    postService.getAllPosts.mockClear();
+    await user.selectOptions(screen.getByLabelText(/^Status/), 'Draft');
+
+    await waitFor(() =>
+      expect(postService.getAllPosts).toHaveBeenCalledWith(1, 10, '', '', 'Draft'),
+    );
+  });
+
+  it('creates a draft when Draft is chosen in the dialog', async () => {
+    const user = userEvent.setup();
+    renderPage({ authenticated: true });
+    await screen.findByRole('heading', { level: 3, name: 'Warm reading' });
+
+    await user.click(screen.getByRole('button', { name: 'New post' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.selectOptions(within(dialog).getByLabelText(/^Category/), '1');
+    await user.selectOptions(within(dialog).getByLabelText(/^Status/), 'Draft');
+    await user.type(within(dialog).getByLabelText(/^Title/), 'Quiet draft');
+    await user.type(within(dialog).getByLabelText('Content'), 'Not ready yet');
+    await user.click(within(dialog).getByRole('button', { name: 'Create post' }));
+
+    await waitFor(() =>
+      expect(postService.createPost).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Quiet draft', status: 'Draft' }),
+      ),
+    );
   });
 
   it('shows an alert when posts fail to load', async () => {

@@ -27,6 +27,7 @@ public class AuthService : IAuthService
         new PasswordHasher<ApplicationUser>().HashPassword(new ApplicationUser(), "dummy-password-for-timing");
 
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly RoleManager<IdentityRole> _roleManager;
     private readonly BlogDbContext _context;
     private readonly IJwtService _jwtService;
     private readonly IEmailService _emailService;
@@ -36,6 +37,7 @@ public class AuthService : IAuthService
 
     public AuthService(
         UserManager<ApplicationUser> userManager,
+        RoleManager<IdentityRole> roleManager,
         BlogDbContext context,
         IJwtService jwtService,
         IEmailService emailService,
@@ -44,12 +46,109 @@ public class AuthService : IAuthService
         IOptions<JwtSettings> jwtSettings)
     {
         _userManager = userManager;
+        _roleManager = roleManager;
         _context = context;
         _jwtService = jwtService;
         _emailService = emailService;
         _env = env;
         _configuration = configuration;
         _jwtSettings = jwtSettings.Value;
+    }
+
+    // Confirmation is opt-in (Auth:RequireEmailConfirmation) so enabling the
+    // register flow never locks out seeded/existing accounts before SMTP is
+    // configured. Registration always sends the confirmation email either way.
+    private bool RequireEmailConfirmation =>
+        bool.TryParse(_configuration["Auth:RequireEmailConfirmation"], out var required) && required;
+
+    public async Task<bool> RegisterAsync(RegisterDto model)
+    {
+        var existing = await _userManager.FindByEmailAsync(model.Email);
+        if (existing is not null)
+        {
+            // Same generic outcome as a fresh registration so the endpoint
+            // cannot enumerate accounts. An unconfirmed account gets a fresh
+            // confirmation link (the legitimate owner may have lost the first
+            // one); a confirmed account gets nothing, to avoid mail spam.
+            if (!existing.EmailConfirmed)
+                await SendConfirmationEmailAsync(existing);
+
+            return true;
+        }
+
+        // Ensure the default role exists before creating the user, so a
+        // missing seed never leaves a role-less account behind.
+        if (!await _roleManager.RoleExistsAsync(AppRoles.Author))
+        {
+            var roleResult = await _roleManager.CreateAsync(new IdentityRole(AppRoles.Author));
+            if (!roleResult.Succeeded)
+            {
+                var roleErrors = string.Join(", ", roleResult.Errors.Select(e => e.Description));
+                throw new InvalidOperationException($"Failed to create the default role: {roleErrors}");
+            }
+        }
+
+        var user = new ApplicationUser
+        {
+            UserName = model.Email,
+            Email = model.Email,
+            FirstName = string.IsNullOrWhiteSpace(model.FirstName) ? null : model.FirstName.Trim(),
+            LastName = string.IsNullOrWhiteSpace(model.LastName) ? null : model.LastName.Trim(),
+            EmailConfirmed = false,
+        };
+
+        var result = await _userManager.CreateAsync(user, model.Password);
+        if (!result.Succeeded)
+        {
+            // A concurrent registration for the same email is not an error
+            // worth leaking; password-policy failures stay descriptive.
+            if (result.Errors.All(e => e.Code is "DuplicateUserName" or "DuplicateEmail"))
+                return true;
+
+            var errors = string.Join(", ", result.Errors.Select(e => e.Description));
+            throw new InvalidOperationException(errors);
+        }
+
+        var addRoleResult = await _userManager.AddToRoleAsync(user, AppRoles.Author);
+        if (!addRoleResult.Succeeded)
+        {
+            var errors = string.Join(", ", addRoleResult.Errors.Select(e => e.Description));
+            throw new InvalidOperationException($"Failed to assign the default role: {errors}");
+        }
+
+        await SendConfirmationEmailAsync(user);
+        return true;
+    }
+
+    public async Task<bool> ConfirmEmailAsync(ConfirmEmailDto model)
+    {
+        var user = await _userManager.FindByEmailAsync(model.Email);
+
+        string normalToken;
+        try
+        {
+            var decodedTokenBytes = WebEncoders.Base64UrlDecode(model.Token);
+            normalToken = Encoding.UTF8.GetString(decodedTokenBytes);
+        }
+        catch (FormatException)
+        {
+            throw new InvalidOperationException("Invalid or expired confirmation link.");
+        }
+
+        // Unknown users get the same error as bad tokens so the endpoint
+        // cannot be used to enumerate accounts.
+        if (user is null)
+            throw new InvalidOperationException("Invalid or expired confirmation link.");
+
+        // Clicking the link twice (or after confirming another way) is fine.
+        if (user.EmailConfirmed)
+            return true;
+
+        var result = await _userManager.ConfirmEmailAsync(user, normalToken);
+        if (!result.Succeeded)
+            throw new InvalidOperationException("Invalid or expired confirmation link.");
+
+        return true;
     }
 
     public async Task<LoginResponseDto> LoginAsync(LoginDto model)
@@ -64,6 +163,14 @@ public class AuthService : IAuthService
         if (!await _userManager.CheckPasswordAsync(user, model.Password))
         {
             throw new UnauthorizedAccessException("Invalid email or password.");
+        }
+
+        // Only revealed after the correct password, so it leaks nothing to
+        // anyone who does not already own the account.
+        if (RequireEmailConfirmation && !user.EmailConfirmed)
+        {
+            throw new UnauthorizedAccessException(
+                "Please confirm your email address before signing in. Check your inbox for the confirmation link.");
         }
 
         return await IssueTokenPairAsync(user);
@@ -146,18 +253,8 @@ public class AuthService : IAuthService
         if (user == null) return false;
 
         var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-        // Frontend:Origin is the single source for the app's public URL (CORS + reset links).
-        // Falls back to the environment defaults when only Developing locally.
-        var frontUrl = _configuration["Frontend:Origin"];
-        if (string.IsNullOrWhiteSpace(frontUrl))
-        {
-            frontUrl = _env.IsDevelopment()
-                ? AppConstants.FrontUrlDevelopment
-                : AppConstants.FrontUrlProduction;
-        }
-
         var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-        var resetUrl = $"{frontUrl}/reset-password?email={Uri.EscapeDataString(dto.Email)}&token={encodedToken}";
+        var resetUrl = $"{FrontUrl()}/reset-password?email={Uri.EscapeDataString(dto.Email)}&token={encodedToken}";
 
         var title = $"We received a request to reset your password for account <b>{user.Email}</b>. Click the button below:";
 
@@ -204,6 +301,34 @@ public class AuthService : IAuthService
 
         await RevokeAllForUserAsync(user.Id);
         return true;
+    }
+
+    private async Task SendConfirmationEmailAsync(ApplicationUser user)
+    {
+        var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+        var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+        var confirmUrl = $"{FrontUrl()}/confirm-email?email={Uri.EscapeDataString(user.Email!)}&token={encodedToken}";
+
+        var title = $"Welcome to Blog App. Please confirm the email address for account <b>{user.Email}</b> by clicking the button below:";
+
+        var htmlBody = PublicHelperShared.GenerateEmailTemplate(
+            title, confirmUrl, isLink: true, buttonText: "Confirm Email");
+
+        await _emailService.SendEmailAsync(user.Email!, "Confirm Your Email - Blog App", htmlBody);
+    }
+
+    private string FrontUrl()
+    {
+        // Frontend:Origin is the single source for the app's public URL
+        // (CORS + emailed links). Falls back to the environment defaults
+        // when only developing locally.
+        var frontUrl = _configuration["Frontend:Origin"];
+        if (!string.IsNullOrWhiteSpace(frontUrl))
+            return frontUrl.TrimEnd('/');
+
+        return _env.IsDevelopment()
+            ? AppConstants.FrontUrlDevelopment
+            : AppConstants.FrontUrlProduction;
     }
 
     private async Task<LoginResponseDto> IssueTokenPairAsync(ApplicationUser user)

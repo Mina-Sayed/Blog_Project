@@ -24,6 +24,54 @@ public class AuthController : ControllerBase
 
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
+    [HttpPost("register")]
+    public async Task<IActionResult> Register([FromBody] RegisterDto dto)
+    {
+        try
+        {
+            // Always the same response whether the email was new, already
+            // registered, or awaiting confirmation, to prevent enumeration.
+            // Only validation/policy failures are descriptive.
+            await _authService.RegisterAsync(dto);
+            return Ok(ApiResponse.SuccessResponse(
+                "If this email can be registered, a confirmation link has been sent. Please check your inbox."));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse.BadRequestResponse(ex.Message));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error during registration.");
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                ApiResponse.ServerErrorResponse("An unexpected error occurred. Please try again later."));
+        }
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    [HttpPost("confirm-email")]
+    public async Task<IActionResult> ConfirmEmail([FromBody] ConfirmEmailDto dto)
+    {
+        try
+        {
+            await _authService.ConfirmEmailAsync(dto);
+            return Ok(ApiResponse.SuccessResponse("Email confirmed successfully. You can now sign in."));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse.BadRequestResponse(ex.Message));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error during email confirmation.");
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                ApiResponse.ServerErrorResponse("An unexpected error occurred. Please try again later."));
+        }
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
@@ -32,9 +80,12 @@ public class AuthController : ControllerBase
             var tokens = await _authService.LoginAsync(dto);
             return Ok(ApiResponse<LoginResponseDto>.SuccessResult(tokens, "Logged in successfully."));
         }
-        catch (UnauthorizedAccessException)
+        catch (UnauthorizedAccessException ex)
         {
-            return Unauthorized(ApiResponse.UnauthorizedResponse("Invalid email or password."));
+            // Service messages are safe to surface: credential failures are
+            // generic, and the unconfirmed-email message only appears after
+            // the correct password.
+            return Unauthorized(ApiResponse.UnauthorizedResponse(ex.Message));
         }
         catch (Exception ex)
         {

@@ -4,6 +4,8 @@ const BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://localhost:7034/a
 
 export const API_ENDPOINTS = {
   AUTH: {
+    REGISTER: `${BASE_URL}/auth/register`,
+    CONFIRM_EMAIL: `${BASE_URL}/auth/confirm-email`,
     LOGIN: `${BASE_URL}/auth/login`,
     REFRESH: `${BASE_URL}/auth/refresh`,
     LOGOUT: `${BASE_URL}/auth/logout`,
@@ -14,6 +16,7 @@ export const API_ENDPOINTS = {
   POSTS: {
     BASE: `${BASE_URL}/Posts`,
     BY_ID: (id) => `${BASE_URL}/Posts/${id}`,
+    BY_SLUG: (slug) => `${BASE_URL}/Posts/${encodeURIComponent(slug)}`,
     ADD_MEDIA: (postId) => `${BASE_URL}/Posts/${postId}/media`,
     UPDATE_MEDIA: (mediaId) => `${BASE_URL}/Posts/Media/${mediaId}`,
   },
@@ -24,7 +27,8 @@ export const API_ENDPOINTS = {
   UPLOAD: {
     IMAGE: `${BASE_URL}/Upload/image`,
     DOWNLOAD: (fileName) => `${BASE_URL}/Upload/download/${fileName}`,
-  }
+  },
+  SITE_SETTINGS: `${BASE_URL}/SiteSettings`,
 };
 
 export default API_ENDPOINTS;
