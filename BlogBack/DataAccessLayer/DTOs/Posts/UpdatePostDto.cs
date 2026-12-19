@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
@@ -16,5 +16,6 @@ public class UpdatePostDto
     public string? Content { get; set; }
     public int? CategoryId { get; set; }
     /// <summary>Null leaves the current status unchanged.</summary>
+    [EnumDataType(typeof(PostStatus), ErrorMessage = "Status must be Draft or Published")]
     public PostStatus? Status { get; set; }
 }

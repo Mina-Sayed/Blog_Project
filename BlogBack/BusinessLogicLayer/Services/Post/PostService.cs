@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -39,12 +39,16 @@ public class PostService : IPostService
         if (!await _context.Categories.AnyAsync(c => c.Id == dto.CategoryId))
             throw new InvalidOperationException("The selected category does not exist.");
 
+        var slugBase = SlugHelper.Slugify(dto.Title);
         var post = new DataAccessLayer.Models.Post
         {
             Title = dto.Title,
-            // Temporary unique slug; replaced with post-{id} below when the
-            // title slugifies to nothing (e.g. Arabic-only titles).
-            Slug = await EnsureUniqueSlugAsync(SlugHelper.Slugify(dto.Title)),
+            // Titles that slugify to nothing (e.g. Arabic-only) get a GUID
+            // temp slug — never a shared literal — replaced with post-{id}
+            // below once the id exists.
+            Slug = string.IsNullOrEmpty(slugBase)
+                ? TemporarySlug()
+                : await EnsureUniqueSlugAsync(slugBase),
             Status = dto.Status,
             Content = dto.Content,
             CreatedAt = DateTime.UtcNow,
@@ -58,12 +62,15 @@ public class PostService : IPostService
         };
 
         await _context.Posts.AddAsync(post);
-        await _context.SaveChangesAsync();
+        await SaveWithSlugRetryAsync(post, async () => string.IsNullOrEmpty(slugBase)
+            ? TemporarySlug()
+            : await EnsureUniqueSlugAsync(slugBase, post.Id));
 
-        if (string.IsNullOrEmpty(SlugHelper.Slugify(dto.Title)))
+        if (string.IsNullOrEmpty(slugBase))
         {
             post.Slug = await EnsureUniqueSlugAsync($"post-{post.Id}", post.Id);
-            await _context.SaveChangesAsync();
+            await SaveWithSlugRetryAsync(post,
+                () => EnsureUniqueSlugAsync($"post-{post.Id}", post.Id));
         }
 
         var request = _httpContextAccessor.HttpContext?.Request;
@@ -189,16 +196,25 @@ public class PostService : IPostService
 
         // The slug follows the title (there is no manual slug editing);
         // unchanged titles keep their slug so links stay stable.
+        string? newSlugBase = null;
         if (titleChanged)
         {
             var slugBase = SlugHelper.Slugify(dto.Title);
-            post.Slug = await EnsureUniqueSlugAsync(
-                string.IsNullOrEmpty(slugBase) ? $"post-{post.Id}" : slugBase,
-                post.Id);
+            newSlugBase = string.IsNullOrEmpty(slugBase) ? $"post-{post.Id}" : slugBase;
+            post.Slug = await EnsureUniqueSlugAsync(newSlugBase, post.Id);
         }
 
         _context.Posts.Update(post);
-        await _context.SaveChangesAsync();
+        if (newSlugBase is null)
+        {
+            await _context.SaveChangesAsync();
+        }
+        else
+        {
+            var slugBase = newSlugBase;
+            await SaveWithSlugRetryAsync(post,
+                () => EnsureUniqueSlugAsync(slugBase, post.Id));
+        }
 
         var request = _httpContextAccessor.HttpContext?.Request;
         var baseUrl = $"{request?.Scheme}://{request?.Host}";
@@ -267,6 +283,30 @@ public class PostService : IPostService
     /// Returns <paramref name="slugBase"/> if free, otherwise appends -2, -3, ...
     /// An empty base (title slugified to nothing) starts from "post".
     /// </summary>
+    private static string TemporarySlug() => $"post-{Guid.NewGuid():N}";
+
+    /// <summary>
+    /// Saves, and if a concurrent insert won the slug unique index between
+    /// our uniqueness check and the save, retries once with the next slug.
+    /// Other update failures are not retried.
+    /// </summary>
+    private async Task SaveWithSlugRetryAsync(
+        DataAccessLayer.Models.Post post, Func<Task<string>> nextSlug)
+    {
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (IsSlugUniqueViolation(ex))
+        {
+            post.Slug = await nextSlug();
+            await _context.SaveChangesAsync();
+        }
+    }
+
+    private static bool IsSlugUniqueViolation(DbUpdateException ex) =>
+        ex.InnerException?.Message.Contains("Slug", StringComparison.OrdinalIgnoreCase) == true;
+
     private async Task<string> EnsureUniqueSlugAsync(string slugBase, int? excludePostId = null)
     {
         var baseSlug = string.IsNullOrEmpty(slugBase) ? "post" : slugBase;

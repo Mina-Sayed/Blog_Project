@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -16,6 +16,8 @@ public class CreatePostDto
     public string? Content { get; set; }
     public int CategoryId { get; set; }
     /// <summary>Defaults to Published when omitted.</summary>
+    [System.ComponentModel.DataAnnotations.EnumDataType(typeof(PostStatus),
+        ErrorMessage = "Status must be Draft or Published")]
     public PostStatus Status { get; set; } = PostStatus.Published;
     public List<CreateMediaDto> Medias { get; set; } = new List<CreateMediaDto>();
 }
