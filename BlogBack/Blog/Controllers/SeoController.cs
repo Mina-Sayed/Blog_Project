@@ -1,4 +1,5 @@
 using System.Text;
+using BusinessLogicLayer.Services.Feed;
 using BusinessLogicLayer.Services.Post;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
@@ -18,18 +19,25 @@ namespace Blog.Controllers;
 public class SeoController : ControllerBase
 {
     private readonly IPostService _postService;
+    private readonly IRssFeedService _rssFeedService;
     private readonly IConfiguration _configuration;
     private readonly IWebHostEnvironment _environment;
 
-    public SeoController(IPostService postService, IConfiguration configuration, IWebHostEnvironment environment)
+    public SeoController(
+        IPostService postService,
+        IRssFeedService rssFeedService,
+        IConfiguration configuration,
+        IWebHostEnvironment environment)
     {
         _postService = postService;
+        _rssFeedService = rssFeedService;
         _configuration = configuration;
         _environment = environment;
     }
 
     [AllowAnonymous]
     [HttpGet("sitemap.xml")]
+    [HttpGet("~/sitemap.xml")]
     public async Task<IActionResult> Sitemap()
     {
         var baseOrigin = ResolveFrontendOrigin();
@@ -61,13 +69,41 @@ public class SeoController : ControllerBase
     }
 
     [AllowAnonymous]
+    [HttpGet("rss.xml")]
+    [HttpGet("~/rss.xml")]
+    public async Task<IActionResult> Rss()
+    {
+        var baseOrigin = ResolveFrontendOrigin();
+        if (baseOrigin is null)
+        {
+            return NotFound(new { message = "Frontend:Origin is not configured for the RSS feed." });
+        }
+
+        var posts = await _postService.GetLatestPostsAsync(20);
+        var title = _configuration["Site:Title"];
+        var description = _configuration["Site:Description"];
+        var xml = _rssFeedService.BuildFeed(
+            posts,
+            baseOrigin,
+            string.IsNullOrWhiteSpace(title) ? "My Blog" : title,
+            string.IsNullOrWhiteSpace(description)
+                ? "My Blog — a calm place to read, write, and organize stories worth keeping."
+                : description);
+
+        return Content(xml, "application/rss+xml; charset=utf-8");
+    }
+
+    [AllowAnonymous]
     [HttpGet("robots.txt")]
+    [HttpGet("~/robots.txt")]
     public IActionResult Robots()
     {
         var lines = new List<string>
         {
             "User-agent: *",
             "Disallow: /login",
+            "Disallow: /register",
+            "Disallow: /confirm-email",
             "Disallow: /forgot-password",
             "Disallow: /reset-password",
             "Disallow: /change-password",

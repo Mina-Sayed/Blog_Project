@@ -108,6 +108,30 @@ public class PostService : IPostService
             .ToListAsync();
     }
 
+    public async Task<IReadOnlyList<PostResponseDto>> GetLatestPostsAsync(int count)
+    {
+        // All posts are public today; when a draft/published status lands,
+        // filter to published here so feeds and sitemaps stay correct.
+        var posts = await _context.Posts
+            .Include(p => p.Category)
+            .OrderByDescending(p => p.CreatedAt)
+            .Take(Math.Clamp(count, 1, 50))
+            .ToListAsync();
+
+        return posts
+            .Select(p => new PostResponseDto
+            {
+                Id = p.Id,
+                CategoryId = p.CategoryId,
+                CategoryName = p.Category?.Name,
+                AuthorId = p.AuthorId,
+                Title = p.Title,
+                Content = p.Content,
+                CreatedAt = p.CreatedAt,
+            })
+            .ToList();
+    }
+
     public async Task<PostResponseDto?> GetPostByIdAsync(int id)
     {
         var post = await _context.Posts

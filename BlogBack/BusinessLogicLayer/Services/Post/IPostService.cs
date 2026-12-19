@@ -14,6 +14,7 @@ public interface IPostService
     Task<PostResponseDto> CreatePostAsync(CreatePostDto dto);
     Task<PagedResult<PostResponseDto>> GetAllPostsAsync(GetPostsDto dto);
     Task<IReadOnlyList<int>> GetPostIdsAsync();
+    Task<IReadOnlyList<PostResponseDto>> GetLatestPostsAsync(int count);
     Task<PostResponseDto?> GetPostByIdAsync(int id);
     Task<PostResponseDto?> UpdatePostAsync(int id, UpdatePostDto dto);
     Task<bool> DeletePostAsync(int id);

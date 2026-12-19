@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Feather, LayoutDashboard, LogIn, Menu, X } from 'lucide-react';
+import { Feather, LayoutDashboard, LogIn, Menu, Rss, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../i18n';
 import { ROUTES } from '../../config/routes';
@@ -180,7 +180,16 @@ export default function PublicLayout() {
       <footer className="border-t border-line">
         <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-2 px-4 py-6 text-center text-xs text-ink-muted sm:px-6 lg:flex-row lg:justify-between lg:px-10 lg:text-left">
           <p>{t('footer.line1')}</p>
-          <p>{t('footer.line2')}</p>
+          <p className="flex items-center gap-3">
+            <span>{t('footer.line2')}</span>
+            <a
+              href="/rss.xml"
+              className="inline-flex items-center gap-1 font-medium text-ink-muted transition-colors hover:text-ink"
+            >
+              <Rss className="size-3.5" aria-hidden="true" />
+              {t('footer.rss')}
+            </a>
+          </p>
         </div>
       </footer>
     </div>
