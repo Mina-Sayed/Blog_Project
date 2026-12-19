@@ -30,6 +30,14 @@ services:
       Frontend__Origin: ${FRONTEND_ORIGIN:-http://localhost:8081}
       ForwardedHeaders__Enabled: "true"
       Seed__DefaultPassword: ${SEED_PASSWORD:-}
+      # Optional SMTP (e.g. Brevo free relay). Empty = email unconfigured.
+      # Username is the provider SMTP login when it differs from SenderEmail.
+      EmailSettings__Server: ${EMAIL_SERVER:-smtp.gmail.com}
+      EmailSettings__Port: ${EMAIL_PORT:-587}
+      EmailSettings__Username: ${EMAIL_USERNAME:-}
+      EmailSettings__SenderEmail: ${EMAIL_SENDER:-}
+      EmailSettings__SenderName: ${EMAIL_SENDER_NAME:-Blog App}
+      EmailSettings__Password: ${EMAIL_PASSWORD:-}
     volumes:
       # Persist the ASP.NET DataProtection key ring so redeploys don't
       # invalidate outstanding password-reset tokens.
