@@ -47,8 +47,8 @@ public class RssFeedServiceTests
 
         Assert.Equal("Hello & welcome", items[0].Element("title")!.Value);
         Assert.Equal("https://example.com/posts/7", items[0].Element("link")!.Value);
-        Assert.Equal("https://example.com/posts/7", items[0].Element("guid")!.Value);
-        Assert.Equal("true", items[0].Element("guid")!.Attribute("isPermaLink")!.Value);
+        Assert.Equal("urn:blog:post:7", items[0].Element("guid")!.Value);
+        Assert.Equal("false", items[0].Element("guid")!.Attribute("isPermaLink")!.Value);
         Assert.Equal("First post & more", items[0].Element("description")!.Value);
         Assert.Equal("Notes", items[0].Element("category")!.Value);
 
@@ -104,5 +104,25 @@ public class RssFeedServiceTests
         var item = XDocument.Parse(xml).Root!.Element("channel")!.Element("item")!;
         Assert.Equal("<script>alert(1)</script>", item.Element("title")!.Value);
         Assert.Equal("5 < 6 & 7 > 2", item.Element("description")!.Value);
+    }
+
+    [Fact]
+    public void BuildFeed_StripsInvalidXmlCharsAndScriptStyleBodies()
+    {
+        var service = new RssFeedService();
+        var posts = new[]
+        {
+            Post(1, "Bad\u0001title\u0000", "<style>.x{color:red}</style><p>Keep</p>"
+                + "<script>alert('x')</script><p>this\u0007</p>", DateTime.UtcNow, "Cat\u001fegory"),
+        };
+
+        var xml = service.BuildFeed(posts, "https://example.com", "My\u0002 Blog", "Desc");
+
+        var channel = XDocument.Parse(xml).Root!.Element("channel")!;
+        Assert.Equal("My Blog", channel.Element("title")!.Value);
+        var item = channel.Element("item")!;
+        Assert.Equal("Badtitle", item.Element("title")!.Value);
+        Assert.Equal("Keep this", item.Element("description")!.Value);
+        Assert.Equal("Category", item.Element("category")!.Value);
     }
 }

@@ -90,6 +90,7 @@ public class SeoController : ControllerBase
                 ? "My Blog — a calm place to read, write, and organize stories worth keeping."
                 : description);
 
+        Response.Headers.CacheControl = "public, max-age=300";
         return Content(xml, "application/rss+xml; charset=utf-8");
     }
 
