@@ -176,6 +176,7 @@ export default {
   'comments.cancel': 'إلغاء',
   'comments.edited': 'تم التعديل',
   'comments.createError': 'تعذّر نشر تعليقك. حاول مرة أخرى.',
+  'comments.rateLimited': 'على مهلك — أنت تنشر بسرعة كبيرة. انتظر دقيقة وحاول مرة أخرى.',
   'comments.updateError': 'تعذّر تحديث تعليقك. حاول مرة أخرى.',
   'comments.deleteError': 'تعذّر حذف التعليق. حاول مرة أخرى.',
   'comments.deleteTitle': 'حذف هذا التعليق؟',

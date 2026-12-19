@@ -110,8 +110,10 @@ export default function PostComments({ postId }) {
       setComments((current) => [...current, created]);
       setTotalCount((count) => count + 1);
       setDraft('');
-    } catch {
-      setActionError(t('comments.createError'));
+    } catch (error) {
+      setActionError(
+        error?.response?.status === 429 ? t('comments.rateLimited') : t('comments.createError'),
+      );
     } finally {
       setPosting(false);
     }

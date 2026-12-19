@@ -24,4 +24,15 @@ public class PaginationParamsTests
         var dto = new PaginationParams { PageSize = input };
         Assert.Equal(expected, dto.PageSize);
     }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(-3, 1)]
+    [InlineData(1, 1)]
+    [InlineData(7, 7)]
+    public void PageNumber_IsClampedToAtLeastOne(int input, int expected)
+    {
+        var dto = new PaginationParams { PageNumber = input };
+        Assert.Equal(expected, dto.PageNumber);
+    }
 }

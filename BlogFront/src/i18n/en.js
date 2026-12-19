@@ -178,6 +178,7 @@ export default {
   'comments.cancel': 'Cancel',
   'comments.edited': 'edited',
   'comments.createError': 'Could not post your comment. Please try again.',
+  'comments.rateLimited': 'Slow down — you are posting too quickly. Wait a minute and try again.',
   'comments.updateError': 'Could not update your comment. Please try again.',
   'comments.deleteError': 'Could not delete the comment. Please try again.',
   'comments.deleteTitle': 'Delete this comment?',

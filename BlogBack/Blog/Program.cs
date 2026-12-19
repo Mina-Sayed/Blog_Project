@@ -257,9 +257,13 @@ if (app.Environment.IsDevelopment())
 app.UseStaticFiles();
 app.UseHttpsRedirection();
 app.UseCors("Frontend");
-app.UseRateLimiter();
 
 app.UseAuthentication();
+// Rate limiting must run AFTER authentication: the "comment" and "upload"
+// policies partition per authenticated user, so moving this earlier would
+// silently degrade them to per-IP limits. Do not reorder. (The IP-based
+// "auth" policy is unaffected either way.)
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health").AllowAnonymous();
