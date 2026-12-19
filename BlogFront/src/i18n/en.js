@@ -138,6 +138,13 @@ export default {
   'posts.createCancel': 'Cancel',
   'posts.readPost': 'Read post',
   'posts.pageStatus': 'Page {page} of {total}',
+  'posts.statusLabel': 'Status',
+  'posts.statusAll': 'All statuses',
+  'posts.statusPublished': 'Published',
+  'posts.statusDraft': 'Draft',
+  'posts.draftBadge': 'Draft',
+  'posts.createStatus': 'Status',
+  'posts.createStatusHint': 'Drafts are only visible to you and admins until published.',
 
   'post.back': 'Back',
   'post.backToPosts': 'Back to posts',

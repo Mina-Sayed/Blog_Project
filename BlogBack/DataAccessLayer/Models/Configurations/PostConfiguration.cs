@@ -14,6 +14,9 @@ public class PostConfiguration : IEntityTypeConfiguration<Post>
     {
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Title).IsRequired().HasMaxLength(200);
+        builder.Property(p => p.Slug).IsRequired().HasMaxLength(220);
+        builder.Property(p => p.Status).IsRequired();
+        builder.HasIndex(p => p.Slug).IsUnique();
         builder.Property(p => p.CategoryId).IsRequired();
         builder.Property(p => p.Content).IsRequired(false);
 
@@ -30,5 +33,7 @@ public class PostConfiguration : IEntityTypeConfiguration<Post>
         // Covers the default feed ordering (CreatedAt desc) and category filters.
         builder.HasIndex(p => new { p.CategoryId, p.CreatedAt });
         builder.HasIndex(p => p.AuthorId);
+        // Public feed only ever lists published posts.
+        builder.HasIndex(p => new { p.Status, p.CreatedAt });
     }
 }

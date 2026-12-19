@@ -43,7 +43,7 @@ export default function PostsPage() {
   const [categories, setCategories] = useState([]);
   const [categoriesError, setCategoriesError] = useState('');
 
-  const [query, setQuery] = useState({ page: 1, categoryId: '', title: '' });
+  const [query, setQuery] = useState({ page: 1, categoryId: '', title: '', status: '' });
   const [searchInput, setSearchInput] = useState('');
   const [reloadToken, setReloadToken] = useState(0);
 
@@ -54,6 +54,7 @@ export default function PostsPage() {
   const [newTitle, setNewTitle] = useState('');
   const [newContent, setNewContent] = useState('');
   const [newCategoryId, setNewCategoryId] = useState('');
+  const [newStatus, setNewStatus] = useState('Published');
   const [saving, setSaving] = useState(false);
   const [createError, setCreateError] = useState('');
 
@@ -139,6 +140,7 @@ export default function PostsPage() {
           PAGE_SIZE,
           query.categoryId ? Number(query.categoryId) : '',
           query.title,
+          query.status,
         );
 
         if (cancelled || requestId !== requestIdRef.current) return;
@@ -170,7 +172,7 @@ export default function PostsPage() {
     };
   }, [query, reloadToken, t]);
 
-  const hasActiveFilters = Boolean(query.categoryId || query.title);
+  const hasActiveFilters = Boolean(query.categoryId || query.title || query.status);
 
   const handleSearchSubmit = (event) => {
     event.preventDefault();
@@ -182,9 +184,14 @@ export default function PostsPage() {
     setQuery((current) => ({ ...current, page: 1, categoryId: value }));
   };
 
+  const handleStatusFilter = (event) => {
+    const { value } = event.target;
+    setQuery((current) => ({ ...current, page: 1, status: value }));
+  };
+
   const handleClearFilters = () => {
     setSearchInput('');
-    setQuery({ page: 1, categoryId: '', title: '' });
+    setQuery({ page: 1, categoryId: '', title: '', status: '' });
   };
 
   const handlePageChange = (page) => {
@@ -196,6 +203,7 @@ export default function PostsPage() {
     setNewTitle('');
     setNewContent('');
     setNewCategoryId(categories[0]?.id ? String(categories[0].id) : '');
+    setNewStatus('Published');
     setIsCreateOpen(true);
   };
 
@@ -225,6 +233,7 @@ export default function PostsPage() {
         title,
         content,
         categoryId: Number(newCategoryId),
+        status: newStatus,
       });
 
       setIsCreateOpen(false);
@@ -322,6 +331,19 @@ export default function PostsPage() {
             ))}
           </Select>
 
+          {isAuthenticated ? (
+            <Select
+              label={t('posts.statusLabel')}
+              value={query.status}
+              onChange={handleStatusFilter}
+              className="sm:w-44"
+            >
+              <option value="">{t('posts.statusAll')}</option>
+              <option value="Published">{t('posts.statusPublished')}</option>
+              <option value="Draft">{t('posts.statusDraft')}</option>
+            </Select>
+          ) : null}
+
           <div className="flex gap-2">
             <Button
               type="submit"
@@ -381,7 +403,7 @@ export default function PostsPage() {
               <PostCard
                 post={post}
                 canDelete={isAuthenticated}
-                onOpen={() => navigate(`/posts/${post.id}`)}
+                onOpen={() => navigate(`/posts/${post.slug || post.id}`)}
                 onDelete={() => setPostToDelete(post)}
               />
             </li>
@@ -431,6 +453,16 @@ export default function PostsPage() {
               </option>
             ))}
           </Select>
+
+          <Select
+            label={t('posts.createStatus')}
+            value={newStatus}
+            onChange={(event) => setNewStatus(event.target.value)}
+          >
+            <option value="Published">{t('posts.statusPublished')}</option>
+            <option value="Draft">{t('posts.statusDraft')}</option>
+          </Select>
+          <p className="-mt-3 text-xs text-ink-muted">{t('posts.createStatusHint')}</p>
 
           <Input
             label={t('posts.createPostTitle')}

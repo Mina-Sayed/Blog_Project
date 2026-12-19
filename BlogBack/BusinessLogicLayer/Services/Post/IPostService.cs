@@ -13,8 +13,10 @@ public interface IPostService
 {
     Task<PostResponseDto> CreatePostAsync(CreatePostDto dto);
     Task<PagedResult<PostResponseDto>> GetAllPostsAsync(GetPostsDto dto);
-    Task<IReadOnlyList<int>> GetPostIdsAsync();
+    /// <summary>Slugs of published posts only, for the sitemap.</summary>
+    Task<IReadOnlyList<string>> GetPublishedPostSlugsAsync();
     Task<PostResponseDto?> GetPostByIdAsync(int id);
+    Task<PostResponseDto?> GetPostBySlugAsync(string slug);
     Task<PostResponseDto?> UpdatePostAsync(int id, UpdatePostDto dto);
     Task<bool> DeletePostAsync(int id);
 }

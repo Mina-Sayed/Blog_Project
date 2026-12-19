@@ -136,6 +136,13 @@ export default {
   'posts.createCancel': 'إلغاء',
   'posts.readPost': 'اقرأ المقال',
   'posts.pageStatus': 'صفحة {page} من {total}',
+  'posts.statusLabel': 'الحالة',
+  'posts.statusAll': 'كل الحالات',
+  'posts.statusPublished': 'منشور',
+  'posts.statusDraft': 'مسودة',
+  'posts.draftBadge': 'مسودة',
+  'posts.createStatus': 'الحالة',
+  'posts.createStatusHint': 'المسودات لا تظهر إلا لك وللمسؤولين حتى يتم نشرها.',
 
   'post.back': 'رجوع',
   'post.backToPosts': 'العودة إلى المقالات',

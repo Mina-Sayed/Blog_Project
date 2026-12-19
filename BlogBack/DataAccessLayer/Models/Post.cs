@@ -11,6 +11,11 @@ public class Post
     public int Id { get; set; }
     public int CategoryId { get; set; }
     public string Title { get; set; } = string.Empty;
+
+    /// <summary>Unique URL slug generated from the title; see SlugHelper.</summary>
+    public string Slug { get; set; } = string.Empty;
+
+    public PostStatus Status { get; set; } = PostStatus.Published;
     public string? Content { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
