@@ -9,7 +9,7 @@ namespace SharedLayer.Helpers;
 public class PublicHelperShared
 {
 
-    public static string GenerateEmailTemplate(string title, string? codeOrLink = "", bool isLink = false)
+    public static string GenerateEmailTemplate(string title, string? codeOrLink = "", bool isLink = false, string buttonText = "Reset Password")
     {
         string actionSection = string.Empty;
 
@@ -19,7 +19,7 @@ public class PublicHelperShared
             {
                 // لو هو رابط إعادة تعيين كلمة المرور (بنحطه جوه زرار شيك)
                 actionSection = $@"<div style='text-align: center; margin: 30px 0;'>
-                  <a href='{codeOrLink}' style='background-color: #007bff; color: #ffffff; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold; font-size: 16px; display: inline-block;'>Reset Password</a>
+                  <a href='{codeOrLink}' style='background-color: #007bff; color: #ffffff; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold; font-size: 16px; display: inline-block;'>{buttonText}</a>
                </div>";
             }
             else

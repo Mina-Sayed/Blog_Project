@@ -70,6 +70,7 @@ export default function PostDetailsPage() {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [categoryId, setCategoryId] = useState('');
+  const [status, setStatus] = useState('Published');
   const [categories, setCategories] = useState([]);
   const [categoriesError, setCategoriesError] = useState('');
 
@@ -90,13 +91,17 @@ export default function PostDetailsPage() {
     setLoadError('');
 
     try {
-      const data = await postService.getPostById(id);
+      // The route accepts both /posts/{id} (legacy links) and /posts/{slug}.
+      const data = /^\d+$/.test(id)
+        ? await postService.getPostById(id)
+        : await postService.getPostBySlug(id);
       const postData = data?.data ?? data;
 
       setPost(postData);
       setTitle(postData?.title ?? '');
       setContent(postData?.content ?? '');
       setCategoryId(postData?.categoryId ? String(postData.categoryId) : '');
+      setStatus(postData?.status ?? 'Published');
     } catch {
       setPost(null);
       setLoadError('Could not load this post. Please try again.');
@@ -121,7 +126,7 @@ export default function PostDetailsPage() {
     applySeo({
       title: `${post.title} · My Blog`,
       description: excerptFromHtml(post.content ?? ''),
-      canonical: siteUrl(`/posts/${post.id}`),
+      canonical: siteUrl(`/posts/${post.slug || post.id}`),
       image: firstImage?.url ?? '',
       type: 'article',
       jsonLd: {
@@ -131,7 +136,7 @@ export default function PostDetailsPage() {
         description: excerptFromHtml(post.content ?? ''),
         datePublished: post.createdAt,
         inLanguage: 'en',
-        mainEntityOfPage: siteUrl(`/posts/${post.id}`) || undefined,
+        mainEntityOfPage: siteUrl(`/posts/${post.slug || post.id}`) || undefined,
       },
     });
   }, [post]);
@@ -194,6 +199,7 @@ export default function PostDetailsPage() {
     setTitle(post?.title ?? '');
     setContent(post?.content ?? '');
     setCategoryId(post?.categoryId ? String(post.categoryId) : '');
+    setStatus(post?.status ?? 'Published');
     setNewFiles([]);
     setNewTextUrl('');
     setEditingMediaId(null);
@@ -227,10 +233,11 @@ export default function PostDetailsPage() {
     setActionError('');
 
     try {
-      await postService.updatePost(id, {
+      await postService.updatePost(post.id, {
         title: nextTitle,
         content: nextContent,
         categoryId: categoryId ? Number(categoryId) : null,
+        status,
       });
 
       setIsEditing(false);
@@ -269,7 +276,7 @@ export default function PostDetailsPage() {
       if (mediaType === 'Image') {
         for (const file of newFiles) {
           const uploadedFileName = await uploadService.uploadImage(file);
-          await postService.addMediaToPost(id, {
+          await postService.addMediaToPost(post.id, {
             url: uploadedFileName,
             mediaType,
           });
@@ -278,7 +285,7 @@ export default function PostDetailsPage() {
         setNewFiles([]);
         if (fileInputRef.current) fileInputRef.current.value = '';
       } else {
-        await postService.addMediaToPost(id, { url: textUrl, mediaType });
+        await postService.addMediaToPost(post.id, { url: textUrl, mediaType });
         setNewTextUrl('');
       }
 
@@ -579,6 +586,9 @@ export default function PostDetailsPage() {
           <time dateTime={post.createdAt}>{t('post.published', { date: publishedAt })}</time>
         ) : null}
         {post.categoryName ? <Badge variant="accent">{post.categoryName}</Badge> : null}
+        {post.status === 'Draft' ? (
+          <Badge variant="warning">{t('posts.draftBadge')}</Badge>
+        ) : null}
         {readingTime ? (
           <span className="inline-flex items-center gap-1.5">
             <Clock3 aria-hidden="true" className="size-3.5" />
@@ -622,6 +632,16 @@ export default function PostDetailsPage() {
           </option>
         ))}
       </Select>
+
+      <Select
+        label={t('posts.createStatus')}
+        value={status}
+        onChange={(event) => setStatus(event.target.value)}
+      >
+        <option value="Published">{t('posts.statusPublished')}</option>
+        <option value="Draft">{t('posts.statusDraft')}</option>
+      </Select>
+      <p className="-mt-3 text-xs text-ink-muted">{t('posts.createStatusHint')}</p>
 
       <fieldset className="flex min-w-0 flex-col gap-1.5">
         <legend className="text-sm font-medium text-ink">

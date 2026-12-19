@@ -14,6 +14,16 @@ const storeTokenPair = (data) => {
 
 export const authService = {
 
+    register: async (model) => {
+        const response = await axiosInstance.post(API_ENDPOINTS.AUTH.REGISTER, model);
+        return response.data;
+    },
+
+    confirmEmail: async (model) => {
+        const response = await axiosInstance.post(API_ENDPOINTS.AUTH.CONFIRM_EMAIL, model);
+        return response.data;
+    },
+
     login: async (credentials) => {
         const response = await axiosInstance.post(API_ENDPOINTS.AUTH.LOGIN, credentials);
         storeTokenPair(response.data?.data);

@@ -201,4 +201,85 @@ public class CommentServiceTests
 
         Assert.False(deleted);
     }
+
+    private DataAccessLayer.Models.Post SeedDraft()
+    {
+        var draft = new DataAccessLayer.Models.Post
+        {
+            Title = "Draft",
+            Slug = "draft",
+            Status = PostStatus.Draft,
+            Content = "Secret",
+            CategoryId = _post.CategoryId,
+            AuthorId = "author-1",
+            CreatedAt = DateTime.UtcNow,
+        };
+        _context.Posts.Add(draft);
+        _context.SaveChanges();
+        return draft;
+    }
+
+    [Fact]
+    public async Task GetCommentsAsync_Draft_GuestAndOtherAuthor_GetNotFound()
+    {
+        var draft = SeedDraft();
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(
+            () => ServiceFor().GetCommentsAsync(draft.Id, new PaginationParams()));
+        await Assert.ThrowsAsync<KeyNotFoundException>(
+            () => ServiceFor("author-2").GetCommentsAsync(draft.Id, new PaginationParams()));
+    }
+
+    [Fact]
+    public async Task GetCommentsAsync_Draft_AuthorAndAdmin_CanRead()
+    {
+        var draft = SeedDraft();
+
+        var authorView = await ServiceFor("author-1")
+            .GetCommentsAsync(draft.Id, new PaginationParams());
+        Assert.Empty(authorView.Items);
+
+        var adminView = await ServiceFor("admin-1", AppRoles.Admin)
+            .GetCommentsAsync(draft.Id, new PaginationParams());
+        Assert.Empty(adminView.Items);
+    }
+
+    [Fact]
+    public async Task CreateCommentAsync_Draft_OtherAuthor_GetsNotFound()
+    {
+        var draft = SeedDraft();
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(
+            () => ServiceFor("author-2").CreateCommentAsync(
+                draft.Id, new CreateCommentDto { Content = "Hi" }));
+        Assert.Empty(_context.Comments);
+    }
+
+    [Fact]
+    public async Task CreateCommentAsync_Draft_AuthorAndAdmin_CanComment()
+    {
+        var draft = SeedDraft();
+
+        var byAuthor = await ServiceFor("author-1").CreateCommentAsync(
+            draft.Id, new CreateCommentDto { Content = "note to self" });
+        Assert.Equal(draft.Id, byAuthor.PostId);
+
+        var byAdmin = await ServiceFor("admin-1", AppRoles.Admin).CreateCommentAsync(
+            draft.Id, new CreateCommentDto { Content = "review note" });
+        Assert.Equal(draft.Id, byAdmin.PostId);
+    }
+
+    [Fact]
+    public async Task Comments_PublishedPost_UnaffectedForGuestAndAuthor()
+    {
+        SeedComment("author-1", "public");
+
+        var guestView = await ServiceFor()
+            .GetCommentsAsync(_post.Id, new PaginationParams());
+        Assert.Single(guestView.Items);
+
+        var created = await ServiceFor("author-2").CreateCommentAsync(
+            _post.Id, new CreateCommentDto { Content = "nice post" });
+        Assert.Equal(_post.Id, created.PostId);
+    }
 }

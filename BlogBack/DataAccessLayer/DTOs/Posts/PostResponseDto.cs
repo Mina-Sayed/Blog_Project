@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using DataAccessLayer.DTOs.Medias;
+using DataAccessLayer.Models;
 
 namespace DataAccessLayer.DTOs.Posts;
 
@@ -14,6 +15,8 @@ public class PostResponseDto
     public string? CategoryName { get; set; }
     public string? AuthorId { get; set; }
     public string Title { get; set; } = string.Empty;
+    public string Slug { get; set; } = string.Empty;
+    public PostStatus Status { get; set; } = PostStatus.Published;
     public string? Content { get; set; }
     public DateTime CreatedAt { get; set; }
     public List<MediaResponseDto> Medias { get; set; } = new();

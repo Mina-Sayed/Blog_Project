@@ -22,6 +22,7 @@ vi.mock('react-quill-new', () => ({
 vi.mock('../../services/postService', () => ({
   postService: {
     getPostById: vi.fn(),
+    getPostBySlug: vi.fn(),
     updatePost: vi.fn(),
     addMediaToPost: vi.fn(),
     updateMediaToPost: vi.fn(),
@@ -71,7 +72,7 @@ const post = {
   ],
 };
 
-const renderPage = ({ authenticated = false } = {}) => {
+const renderPage = ({ authenticated = false, entry = '/posts/7' } = {}) => {
   if (authenticated) {
     setToken(
       makeToken({
@@ -82,7 +83,7 @@ const renderPage = ({ authenticated = false } = {}) => {
   }
 
   return render(
-    <MemoryRouter initialEntries={['/posts/7']}>
+    <MemoryRouter initialEntries={[entry]}>
       <AuthProvider>
         <Routes>
           <Route path="/posts/:id" element={<PostDetailsPage />} />
@@ -98,6 +99,7 @@ beforeEach(() => {
   localStorage.clear();
 
   postService.getPostById.mockResolvedValue({ data: post });
+  postService.getPostBySlug.mockResolvedValue({ data: post });
   postService.updatePost.mockResolvedValue({});
   postService.addMediaToPost.mockResolvedValue({});
   postService.updateMediaToPost.mockResolvedValue({});
@@ -121,6 +123,20 @@ describe('PostDetailsPage', () => {
     expect(screen.getByText(/Hello/)).toBeInTheDocument();
     expect(screen.getByText('world')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit post' })).not.toBeInTheDocument();
+  });
+
+  it('loads by slug and shows the draft badge', async () => {
+    postService.getPostBySlug.mockResolvedValue({
+      data: { ...post, slug: 'warm-reading', status: 'Draft' },
+    });
+    renderPage({ authenticated: true, entry: '/posts/warm-reading' });
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Warm reading' }),
+    ).toBeInTheDocument();
+    expect(postService.getPostBySlug).toHaveBeenCalledWith('warm-reading');
+    expect(postService.getPostById).not.toHaveBeenCalled();
+    expect(screen.getByText('Draft')).toBeInTheDocument();
   });
 
   it('shows media attached to the post', async () => {
@@ -156,10 +172,11 @@ describe('PostDetailsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
-      expect(postService.updatePost).toHaveBeenCalledWith('7', {
+      expect(postService.updatePost).toHaveBeenCalledWith(7, {
         title: 'Updated title',
         content: 'Updated body',
         categoryId: 2,
+        status: 'Published',
       }),
     );
     expect(postService.updatePost).toHaveBeenCalledTimes(1);
@@ -196,7 +213,7 @@ describe('PostDetailsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Add link' }));
 
     await waitFor(() =>
-      expect(postService.addMediaToPost).toHaveBeenCalledWith('7', {
+      expect(postService.addMediaToPost).toHaveBeenCalledWith(7, {
         url: 'https://example.test/watch',
         mediaType: 'Link',
       }),
@@ -216,7 +233,7 @@ describe('PostDetailsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Upload and add' }));
 
     await waitFor(() => expect(uploadService.uploadImage).toHaveBeenCalledWith(file));
-    expect(postService.addMediaToPost).toHaveBeenCalledWith('7', {
+    expect(postService.addMediaToPost).toHaveBeenCalledWith(7, {
       url: 'stored.png',
       mediaType: 'Image',
     });

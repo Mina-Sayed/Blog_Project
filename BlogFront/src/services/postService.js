@@ -3,7 +3,7 @@ import API_ENDPOINTS from '../config/apiEndpoints';
 import axiosInstance from './axiosConfig';
 
 export const postService = {
-    getAllPosts: async (pageNumber = 1, pageSize = 10, categoryId = '', title = '') => {
+    getAllPosts: async (pageNumber = 1, pageSize = 10, categoryId = '', title = '', status = '') => {
         const params = new URLSearchParams({
             pageNumber,
             pageSize
@@ -17,12 +17,21 @@ export const postService = {
             params.append('title', title.trim());
         }
 
+        if (status) {
+            params.append('status', status);
+        }
+
         const response = await axiosInstance.get(`${API_ENDPOINTS.POSTS.BASE}?${params.toString()}`);
         return response.data;
     },
 
     getPostById: async (id) => {
         const response = await axiosInstance.get(API_ENDPOINTS.POSTS.BY_ID(id));
+        return response.data;
+    },
+
+    getPostBySlug: async (slug) => {
+        const response = await axiosInstance.get(API_ENDPOINTS.POSTS.BY_SLUG(slug));
         return response.data;
     },
 

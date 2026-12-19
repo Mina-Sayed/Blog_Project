@@ -26,8 +26,7 @@ public class CommentService : ICommentService
 
     public async Task<PagedResult<CommentResponseDto>> GetCommentsAsync(int postId, PaginationParams pagination)
     {
-        if (!await _context.Posts.AnyAsync(p => p.Id == postId))
-            throw new KeyNotFoundException("Post not found.");
+        await EnsurePostVisibleAsync(postId);
 
         var query = _context.Comments
             .AsNoTracking()
@@ -59,8 +58,7 @@ public class CommentService : ICommentService
         if (string.IsNullOrEmpty(authorId))
             throw new UnauthorizedAccessException("Authentication is required.");
 
-        if (!await _context.Posts.AnyAsync(p => p.Id == postId))
-            throw new KeyNotFoundException("Post not found.");
+        await EnsurePostVisibleAsync(postId);
 
         var comment = new DataAccessLayer.Models.Comment
         {
@@ -114,6 +112,37 @@ public class CommentService : ICommentService
         _context.Comments.Remove(comment);
         await _context.SaveChangesAsync();
         return true;
+    }
+
+
+    // Drafts are invisible to everyone except the post author and Admins
+    // (same rule as PostService.CanView). A draft the caller cannot view is
+    // reported as not found so its existence and thread do not leak.
+    // Update/delete keep their existing author/Admin authz: editing or
+    // deleting your own comment on a since-unpublished post stays allowed.
+    private async Task EnsurePostVisibleAsync(int postId)
+    {
+        var post = await _context.Posts
+            .AsNoTracking()
+            .Where(p => p.Id == postId)
+            .Select(p => new { p.Status, p.AuthorId })
+            .FirstOrDefaultAsync();
+
+        if (post == null || !CanView(post.Status, post.AuthorId))
+            throw new KeyNotFoundException("Post not found.");
+    }
+
+    private bool CanView(PostStatus status, string? authorId)
+    {
+        if (status == PostStatus.Published)
+            return true;
+
+        var user = _httpContextAccessor.HttpContext?.User;
+        if (user?.IsInRole(AppRoles.Admin) == true)
+            return true;
+
+        var userId = PostAccess.GetUserId(user);
+        return userId != null && authorId == userId;
     }
 
     private static CommentResponseDto MapToDto(DataAccessLayer.Models.Comment comment)

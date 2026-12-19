@@ -16,6 +16,7 @@ export const API_ENDPOINTS = {
   POSTS: {
     BASE: `${BASE_URL}/Posts`,
     BY_ID: (id) => `${BASE_URL}/Posts/${id}`,
+    BY_SLUG: (slug) => `${BASE_URL}/Posts/${encodeURIComponent(slug)}`,
     ADD_MEDIA: (postId) => `${BASE_URL}/Posts/${postId}/media`,
     UPDATE_MEDIA: (mediaId) => `${BASE_URL}/Posts/Media/${mediaId}`,
     COMMENTS: (postId) => `${BASE_URL}/Posts/${postId}/comments`,
@@ -28,7 +29,8 @@ export const API_ENDPOINTS = {
   UPLOAD: {
     IMAGE: `${BASE_URL}/Upload/image`,
     DOWNLOAD: (fileName) => `${BASE_URL}/Upload/download/${fileName}`,
-  }
+  },
+  SITE_SETTINGS: `${BASE_URL}/SiteSettings`,
 };
 
 export default API_ENDPOINTS;

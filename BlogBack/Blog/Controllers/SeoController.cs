@@ -45,8 +45,8 @@ public class SeoController : ControllerBase
             BuildUrl(baseOrigin, "/categories"),
         };
 
-        var postIds = await _postService.GetPostIdsAsync();
-        urls.AddRange(postIds.Select(id => BuildUrl(baseOrigin, $"/posts/{id}")));
+        var postSlugs = await _postService.GetPublishedPostSlugsAsync();
+        urls.AddRange(postSlugs.Select(slug => BuildUrl(baseOrigin, $"/posts/{slug}")));
 
         var xml = new StringBuilder();
         xml.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
@@ -68,6 +68,8 @@ public class SeoController : ControllerBase
         {
             "User-agent: *",
             "Disallow: /login",
+            "Disallow: /register",
+            "Disallow: /confirm-email",
             "Disallow: /forgot-password",
             "Disallow: /reset-password",
             "Disallow: /change-password",
