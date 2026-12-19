@@ -12,6 +12,7 @@ import { sanitizeHtml } from '../../lib/sanitize';
 import { applySeo, excerptFromHtml, siteUrl } from '../../lib/seo';
 import { getReadingTime } from '../../lib/readingTime';
 import { PageHeader } from '../../components/PageHeader';
+import PostComments from './PostComments';
 import {
   Alert,
   Badge,
@@ -720,6 +721,8 @@ export default function PostDetailsPage() {
           </div>
         ) : null}
       </Card>
+
+      <PostComments postId={post.id} />
 
       <ConfirmDialog
         open={Boolean(mediaToDelete)}

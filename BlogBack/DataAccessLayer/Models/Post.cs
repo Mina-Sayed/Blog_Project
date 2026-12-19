@@ -20,4 +20,5 @@ public class Post
     public ApplicationUser? Author { get; set; }
     public Category? Category { get; set; }
     public ICollection<Media>? Medias { get; set; } = new List<Media>();
+    public ICollection<Comment> Comments { get; set; } = new List<Comment>();
 }

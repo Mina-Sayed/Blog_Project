@@ -1,5 +1,7 @@
-﻿using BusinessLogicLayer.Services.Media;
+﻿using BusinessLogicLayer.Services.Comment;
+using BusinessLogicLayer.Services.Media;
 using BusinessLogicLayer.Services.Post;
+using DataAccessLayer.DTOs.Comments;
 using DataAccessLayer.DTOs.Medias;
 using DataAccessLayer.DTOs.Pagenation;
 using DataAccessLayer.DTOs.Posts;
@@ -7,6 +9,7 @@ using DataAccessLayer.DTOs.Response;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Blog.Controllers;
 
@@ -17,11 +20,13 @@ public class PostsController : ControllerBase
 {
     private readonly IPostService _postService;
     private readonly IMediaService _mediaService;
+    private readonly ICommentService _commentService;
 
-    public PostsController(IPostService postService, IMediaService mediaService)
+    public PostsController(IPostService postService, IMediaService mediaService, ICommentService commentService)
     {
         _postService = postService;
         _mediaService = mediaService;
+        _commentService = commentService;
     }
 
     [AllowAnonymous]
@@ -157,5 +162,75 @@ public class PostsController : ControllerBase
         }
     }
 
+    // Comments: public oldest-first thread; writes need authentication.
+    [AllowAnonymous]
+    [HttpGet("{postId}/comments")]
+    public async Task<IActionResult> GetComments(int postId, [FromQuery] PaginationParams pagination)
+    {
+        try
+        {
+            var comments = await _commentService.GetCommentsAsync(postId, pagination);
+            return Ok(ApiResponse<object>.SuccessResult(comments));
+        }
+        catch (System.Collections.Generic.KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
 
+    [Authorize]
+    [EnableRateLimiting("comment")]
+    [HttpPost("{postId}/comments")]
+    public async Task<IActionResult> CreateComment(int postId, [FromBody] CreateCommentDto dto)
+    {
+        try
+        {
+            var comment = await _commentService.CreateCommentAsync(postId, dto);
+            return CreatedAtAction(nameof(GetComments), new { postId }, ApiResponse<object>.CreatedResult(comment));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (System.Collections.Generic.KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
+
+    [Authorize]
+    [HttpPut("{postId}/comments/{commentId}")]
+    public async Task<IActionResult> UpdateComment(int postId, int commentId, [FromBody] UpdateCommentDto dto)
+    {
+        try
+        {
+            var comment = await _commentService.UpdateCommentAsync(postId, commentId, dto);
+            if (comment == null)
+                return NotFound(new { message = "Comment not found" });
+
+            return Ok(ApiResponse<object>.SuccessResult(comment));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+    }
+
+    [Authorize]
+    [HttpDelete("{postId}/comments/{commentId}")]
+    public async Task<IActionResult> DeleteComment(int postId, int commentId)
+    {
+        try
+        {
+            var deleted = await _commentService.DeleteCommentAsync(postId, commentId);
+            if (!deleted)
+                return NotFound(new { message = "Comment not found" });
+
+            return Ok(ApiResponse.SuccessResponse("Comment deleted successfully"));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+    }
 }

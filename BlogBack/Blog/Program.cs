@@ -69,9 +69,13 @@ builder.Services.Scan(scan => scan
 
 
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options => {
-    // Login uses UserManager.CheckPasswordAsync (no SignInManager), and the email
-    // confirmation flow is deferred until SMTP is configured — so confirmation is off.
-    options.SignIn.RequireConfirmedAccount = false;
+    // Login uses UserManager.CheckPasswordAsync (no SignInManager), so
+    // AuthService enforces this itself. Confirmation stays opt-in via
+    // Auth:RequireEmailConfirmation (default false) until SMTP is configured;
+    // seeded users are created EmailConfirmed=true either way.
+    options.SignIn.RequireConfirmedAccount =
+        bool.TryParse(builder.Configuration["Auth:RequireEmailConfirmation"], out var requireConfirmed)
+        && requireConfirmed;
     options.Password.RequireDigit = true;
     options.Password.RequiredLength = 12;
     options.Password.RequireNonAlphanumeric = false;
@@ -139,6 +143,20 @@ builder.Services.AddRateLimiter(options =>
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    // Comment creation is the easiest spam vector once registration opens;
+    // keep a tight per-user budget.
+    options.AddPolicy("comment", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                ?? context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));

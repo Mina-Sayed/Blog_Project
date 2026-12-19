@@ -29,6 +29,17 @@ vi.mock('../../services/postService', () => ({
   },
 }));
 
+vi.mock('../../services/commentService', () => ({
+  commentService: {
+    getComments: vi.fn(async () => ({
+      data: { items: [], totalCount: 0, totalPages: 1, pageNumber: 1, pageSize: 10 },
+    })),
+    createComment: vi.fn(),
+    updateComment: vi.fn(),
+    deleteComment: vi.fn(),
+  },
+}));
+
 vi.mock('../../services/categoryService', () => ({
   categoryService: {
     getAll: vi.fn(),
