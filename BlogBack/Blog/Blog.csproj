@@ -15,7 +15,7 @@
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; build-transitive</IncludeAssets>
 		</PackageReference>
-		<PackageReference Include="AutoMapper" Version="16.1.1" />
+		<PackageReference Include="AutoMapper" Version="16.3.0" />
 		<PackageReference Include="Scrutor" Version="4.2.2" />
 	</ItemGroup>
 
