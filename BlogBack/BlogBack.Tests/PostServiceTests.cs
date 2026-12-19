@@ -248,7 +248,9 @@ public class PostServiceTests
         Assert.Equal(PostStatus.Published, published?.Status);
         Assert.NotNull(await ServiceFor().GetPostByIdAsync(post.Id));
 
-        var unpublished = await service.UpdatePostAsync(post.Id,
+        // Recreate the author service: HttpContextAccessor is AsyncLocal-backed,
+        // so the guest ServiceFor() call above replaced the ambient user.
+        var unpublished = await ServiceFor("author-1").UpdatePostAsync(post.Id,
             new UpdatePostDto { Title = post.Title, Status = PostStatus.Draft });
         Assert.Equal(PostStatus.Draft, unpublished?.Status);
         Assert.Null(await ServiceFor().GetPostByIdAsync(post.Id));
