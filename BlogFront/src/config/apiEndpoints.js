@@ -4,6 +4,8 @@ const BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://localhost:7034/a
 
 export const API_ENDPOINTS = {
   AUTH: {
+    REGISTER: `${BASE_URL}/auth/register`,
+    CONFIRM_EMAIL: `${BASE_URL}/auth/confirm-email`,
     LOGIN: `${BASE_URL}/auth/login`,
     REFRESH: `${BASE_URL}/auth/refresh`,
     LOGOUT: `${BASE_URL}/auth/logout`,

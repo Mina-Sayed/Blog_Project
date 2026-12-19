@@ -8,6 +8,8 @@ import { AuthGuard } from './components/AuthGuard';
 import { Spinner } from './components/ui';
 import { ROUTES } from './config/routes';
 import Login from './pages/login/Login';
+import Register from './pages/register/Register';
+import ConfirmEmail from './pages/confirmEmail/ConfirmEmail';
 import HomePage from './pages/home/HomePage';
 import NotFound from './pages/NotFound';
 import ChangePassword from './pages/changePassword/ChangePassword';
@@ -56,6 +58,8 @@ function App() {
             {/* 1. Public Auth Routes */}
             <Route element={<AuthGuard isPublicOnly={true} />}>
               <Route path={ROUTES.LOGIN} element={<Login />} />
+              <Route path={ROUTES.REGISTER} element={<Register />} />
+              <Route path={ROUTES.CONFIRM_EMAIL} element={<ConfirmEmail />} />
               <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPassword />} />
               <Route path={ROUTES.RESET_PASSWORD} element={<ResetPassword />} />
             </Route>
