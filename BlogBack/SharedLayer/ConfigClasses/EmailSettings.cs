@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -25,5 +25,7 @@ public class EmailSettings
 
     /// <summary>Credential used to authenticate to the SMTP server.</summary>
     public string AuthUsername =>
-        string.IsNullOrWhiteSpace(Username) ? SenderEmail : Username.Trim();
+        string.IsNullOrWhiteSpace(Username)
+            ? (SenderEmail ?? string.Empty).Trim()
+            : Username.Trim();
 }

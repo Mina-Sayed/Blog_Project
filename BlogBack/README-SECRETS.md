@@ -78,6 +78,9 @@ Brevo accepts STARTTLS there. The SMTP login is shown next to the key in Brevo a
 usually **not** the sender address, which is why `Username` exists. Resend and Mailjet
 work the same way: their SMTP username goes in `EmailSettings__Username`, the API/SMTP
 key in `EmailSettings__Password`, and a verified sender in `EmailSettings__SenderEmail`.
+For Resend, the SMTP username is the literal string `resend` and the password is your
+API key. For Mailjet, the SMTP username is your API key and the password is your secret
+key.
 Once a test email arrives, set `Auth__RequireEmailConfirmation=true` to enforce
 confirmation at sign-in.
 

@@ -51,4 +51,12 @@ public class EmailSettingsTests
 
         Assert.Equal("relay-login@example.com", settings.AuthUsername);
     }
+
+    [Fact]
+    public void AuthUsername_TrimsSenderEmailFallback()
+    {
+        var settings = new EmailSettings { SenderEmail = "  blog@example.com  " };
+
+        Assert.Equal("blog@example.com", settings.AuthUsername);
+    }
 }
