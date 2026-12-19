@@ -19,7 +19,8 @@ Provide values through environment variables or the .NET Secret Manager (user-se
 | `EmailSettings:SenderEmail` | `EmailSettings__SenderEmail` | SMTP account / From address. |
 | `ConnectionStrings:Connection1` | `ConnectionStrings__Connection1` | PostgreSQL connection string, for example `Host=localhost;Port=5432;Database=blog;Username=blog;Password=...`. |
 | `Seed:DefaultPassword` | `Seed__DefaultPassword` | Password for the development seed users. If empty, seeding users is skipped. Must satisfy the password policy (at least 12 characters with a digit, an uppercase and a lowercase letter). |
-| `Frontend:Origin` | `Frontend__Origin` | Allowed CORS origin. Also used as the base URL for reset-password links. Defaults to `http://localhost:5173`; set this in non-development environments. |
+| `Frontend:Origin` | `Frontend__Origin` | Allowed CORS origin. Also used as the base URL for reset-password and email-confirmation links. Defaults to `http://localhost:5173`; set this in non-development environments. |
+| `Auth:RequireEmailConfirmation` | `Auth__RequireEmailConfirmation` | Defaults to `false`. Registration always sends a confirmation email; set to `true` (once SMTP works) to block sign-in until the email is confirmed. Seeded users are created confirmed, so enabling it never locks them out. |
 | `ForwardedHeaders:Enabled` | `ForwardedHeaders__Enabled` | Set to `true` behind a reverse proxy / PaaS load balancer that terminates TLS, so real client IP and scheme are honored. |
 
 Environment variables take precedence over JSON files, so production deployments should set the

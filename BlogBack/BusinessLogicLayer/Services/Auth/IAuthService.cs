@@ -4,6 +4,8 @@ namespace BusinessLogicLayer.Services.Auth;
 
 public interface IAuthService
 {
+    Task<bool> RegisterAsync(RegisterDto model);
+    Task<bool> ConfirmEmailAsync(ConfirmEmailDto model);
     Task<LoginResponseDto> LoginAsync(LoginDto model);
     Task<LoginResponseDto> RefreshTokenAsync(RefreshTokenRequestDto dto);
     Task LogoutAsync(LogoutRequestDto? dto);

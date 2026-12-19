@@ -1,6 +1,8 @@
 
 export const ROUTES = {
     LOGIN: `/login`,
+    REGISTER: `/register`,
+    CONFIRM_EMAIL: `/confirm-email`,
     HOME: `/`,
     CHANGE_PASSWORD: `/change-password`,
     FORGOT_PASSWORD: `/forgot-password`,

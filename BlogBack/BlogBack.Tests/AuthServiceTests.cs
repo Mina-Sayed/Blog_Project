@@ -12,6 +12,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using SharedLayer;
 using SharedLayer.ConfigClasses;
 
 namespace BlogBack.Tests;
@@ -33,9 +34,11 @@ public class AuthServiceTests
     private sealed class FakeEmailService : IEmailService
     {
         public List<string> SentTo { get; } = new();
+        public List<string> Bodies { get; } = new();
         public Task SendEmailAsync(string toEmail, string subject, string body)
         {
             SentTo.Add(toEmail);
+            Bodies.Add(body);
             return Task.CompletedTask;
         }
     }
@@ -56,18 +59,30 @@ public class AuthServiceTests
             new ServiceCollection().BuildServiceProvider(),
             NullLogger<UserManager<ApplicationUser>>.Instance);
 
-        // Reset/change-password tokens go through the "Default" token provider;
-        // register a real one backed by an ephemeral DataProtection key ring.
-        _userManager.RegisterTokenProvider("Default", new DataProtectorTokenProvider<ApplicationUser>(
+        // Reset tokens go through the "Default" token provider and email
+        // confirmation through "EmailConfirmation" (AddDefaultTokenProviders
+        // registers both in the app); register real ones backed by an
+        // ephemeral DataProtection key ring.
+        var tokenProvider = new DataProtectorTokenProvider<ApplicationUser>(
             DataProtectionProvider.Create("BlogBack.Tests"),
             Options.Create(new DataProtectionTokenProviderOptions()),
-            NullLogger<DataProtectorTokenProvider<ApplicationUser>>.Instance));
+            NullLogger<DataProtectorTokenProvider<ApplicationUser>>.Instance);
+        _userManager.RegisterTokenProvider("Default", tokenProvider);
+        _userManager.RegisterTokenProvider("EmailConfirmation", tokenProvider);
     }
 
-    private AuthService CreateService() =>
-        new(_userManager, _context, new FakeJwtService(), _emailService,
+    private AuthService CreateService(Dictionary<string, string?>? config = null)
+    {
+        var roleManager = new RoleManager<IdentityRole>(
+            new RoleStore<IdentityRole, BlogDbContext>(_context),
+            new IRoleValidator<IdentityRole>[] { new RoleValidator<IdentityRole>() },
+            new UpperInvariantLookupNormalizer(),
+            new IdentityErrorDescriber(),
+            NullLogger<RoleManager<IdentityRole>>.Instance);
+
+        return new(_userManager, roleManager, _context, new FakeJwtService(), _emailService,
             new TestWebHostEnvironment(),
-            new ConfigurationBuilder().Build(),
+            new ConfigurationBuilder().AddInMemoryCollection(config ?? new()).Build(),
             Options.Create(new JwtSettings
             {
                 Key = "test-key",
@@ -76,6 +91,16 @@ public class AuthServiceTests
                 ExpireDays = 1,
                 RefreshTokenExpireDays = 30,
             }));
+    }
+
+    private string ExtractConfirmationToken()
+    {
+        var body = _emailService.Bodies[^1];
+        var start = body.IndexOf("token=", StringComparison.Ordinal) + "token=".Length;
+        var end = body.IndexOf('\'', start);
+        Assert.True(start >= "token=".Length && end > start, "Confirmation email should contain a token link.");
+        return body[start..end];
+    }
 
     private async Task<ApplicationUser> CreateUserAsync(string email = "user@example.com")
     {
@@ -227,5 +252,144 @@ public class AuthServiceTests
 
         Assert.Equal(unknownEx.Message, badTokenEx.Message);
         Assert.Equal("Invalid or expired reset token.", unknownEx.Message);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_CreatesUnconfirmedAuthor_AndSendsConfirmationEmail()
+    {
+        var service = CreateService();
+
+        var result = await service.RegisterAsync(new RegisterDto
+        {
+            Email = "new@example.com",
+            Password = Password,
+            FirstName = "New",
+            LastName = "Writer",
+        });
+
+        Assert.True(result);
+        var user = await _userManager.FindByEmailAsync("new@example.com");
+        Assert.NotNull(user);
+        Assert.False(user!.EmailConfirmed);
+        Assert.Equal("New", user.FirstName);
+        Assert.True(await _userManager.IsInRoleAsync(user, AppRoles.Author));
+        Assert.Equal(new[] { "new@example.com" }, _emailService.SentTo);
+        Assert.Contains("/confirm-email?", _emailService.Bodies[^1]);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_ExistingConfirmedEmail_CreatesNoDuplicate_AndSendsNoEmail()
+    {
+        await CreateUserAsync();
+        var service = CreateService();
+
+        var result = await service.RegisterAsync(new RegisterDto
+        {
+            Email = "user@example.com",
+            Password = Password,
+        });
+
+        Assert.True(result);
+        Assert.Equal(1, await _context.Users.CountAsync());
+        Assert.Empty(_emailService.SentTo);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_ExistingUnconfirmedEmail_ResendsConfirmation()
+    {
+        var service = CreateService();
+        await service.RegisterAsync(new RegisterDto { Email = "new@example.com", Password = Password });
+
+        var result = await service.RegisterAsync(new RegisterDto
+        {
+            Email = "new@example.com",
+            Password = Password,
+        });
+
+        Assert.True(result);
+        Assert.Equal(1, await _context.Users.CountAsync());
+        Assert.Equal(2, _emailService.SentTo.Count);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_WeakPassword_ThrowsDescriptiveError()
+    {
+        var service = CreateService();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.RegisterAsync(new RegisterDto { Email = "new@example.com", Password = "short" }));
+
+        Assert.Contains("Passwords must", ex.Message);
+        Assert.Null(await _userManager.FindByEmailAsync("new@example.com"));
+        Assert.Empty(_emailService.SentTo);
+    }
+
+    [Fact]
+    public async Task ConfirmEmailAsync_WithEmailedToken_Confirms_AndIsIdempotent()
+    {
+        var service = CreateService();
+        await service.RegisterAsync(new RegisterDto { Email = "new@example.com", Password = Password });
+        var token = ExtractConfirmationToken();
+
+        var result = await service.ConfirmEmailAsync(new ConfirmEmailDto
+        {
+            Email = "new@example.com",
+            Token = token,
+        });
+
+        Assert.True(result);
+        var user = await _userManager.FindByEmailAsync("new@example.com");
+        Assert.True(user!.EmailConfirmed);
+
+        // Second click on the same link still succeeds.
+        var again = await service.ConfirmEmailAsync(new ConfirmEmailDto
+        {
+            Email = "new@example.com",
+            Token = token,
+        });
+        Assert.True(again);
+    }
+
+    [Fact]
+    public async Task ConfirmEmailAsync_ReturnsSameError_ForUnknownEmail_AndBadToken()
+    {
+        var service = CreateService();
+        await service.RegisterAsync(new RegisterDto { Email = "new@example.com", Password = Password });
+
+        var badToken = Convert.ToBase64String(Guid.NewGuid().ToByteArray())
+            .Replace('+', '-').Replace('/', '_').TrimEnd('=');
+
+        var unknownEx = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.ConfirmEmailAsync(new ConfirmEmailDto { Email = "ghost@example.com", Token = badToken }));
+        var badTokenEx = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.ConfirmEmailAsync(new ConfirmEmailDto { Email = "new@example.com", Token = badToken }));
+
+        Assert.Equal(unknownEx.Message, badTokenEx.Message);
+        Assert.Equal("Invalid or expired confirmation link.", unknownEx.Message);
+    }
+
+    [Fact]
+    public async Task LoginAsync_UnconfirmedUser_AllowedByDefault_RejectedWhenConfirmationRequired()
+    {
+        var service = CreateService();
+        await service.RegisterAsync(new RegisterDto { Email = "new@example.com", Password = Password });
+
+        // Default (confirmation not required): login works, seeded/existing
+        // accounts are never locked out by enabling registration.
+        var login = await service.LoginAsync(new LoginDto { Email = "new@example.com", Password = Password });
+        Assert.False(string.IsNullOrEmpty(login.AccessToken));
+
+        var strictService = CreateService(new Dictionary<string, string?>
+        {
+            ["Auth:RequireEmailConfirmation"] = "true",
+        });
+        var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            strictService.LoginAsync(new LoginDto { Email = "new@example.com", Password = Password }));
+        Assert.Contains("confirm your email", ex.Message);
+
+        // Wrong password still gets the generic message, confirmed or not.
+        var wrongPassword = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            strictService.LoginAsync(new LoginDto { Email = "new@example.com", Password = "wrong-password" }));
+        Assert.Equal("Invalid email or password.", wrongPassword.Message);
     }
 }

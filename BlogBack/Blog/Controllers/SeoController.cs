@@ -68,6 +68,8 @@ public class SeoController : ControllerBase
         {
             "User-agent: *",
             "Disallow: /login",
+            "Disallow: /register",
+            "Disallow: /confirm-email",
             "Disallow: /forgot-password",
             "Disallow: /reset-password",
             "Disallow: /change-password",

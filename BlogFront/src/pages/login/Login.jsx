@@ -33,8 +33,15 @@ export default function Login() {
     try {
       await login(formData);
       navigate(ROUTES.HOME);
-    } catch {
-      setError(t('auth.invalidCredentials'));
+    } catch (err) {
+      // The API only reveals the unconfirmed-email state after a correct
+      // password; surface that case specifically, keep the rest generic.
+      const serverMessage = err?.response?.data?.message || '';
+      setError(
+        serverMessage.includes('confirm your email')
+          ? t('auth.confirmEmailFirst')
+          : t('auth.invalidCredentials'),
+      );
     } finally {
       setLoading(false);
     }
@@ -45,15 +52,26 @@ export default function Login() {
       title={t('auth.loginTitle')}
       description={t('auth.loginDesc')}
       footer={
-        <p>
-          {t('auth.forgotPassword')}{' '}
-          <Link
-            to={ROUTES.FORGOT_PASSWORD}
-            className="font-medium text-accent underline-offset-4 hover:underline"
-          >
-            {t('auth.resetIt')}
-          </Link>
-        </p>
+        <div className="space-y-2">
+          <p>
+            {t('auth.noAccount')}{' '}
+            <Link
+              to={ROUTES.REGISTER}
+              className="font-medium text-accent underline-offset-4 hover:underline"
+            >
+              {t('auth.createAccount')}
+            </Link>
+          </p>
+          <p>
+            {t('auth.forgotPassword')}{' '}
+            <Link
+              to={ROUTES.FORGOT_PASSWORD}
+              className="font-medium text-accent underline-offset-4 hover:underline"
+            >
+              {t('auth.resetIt')}
+            </Link>
+          </p>
+        </div>
       }
     >
       <form onSubmit={handleSubmit} className="space-y-5">

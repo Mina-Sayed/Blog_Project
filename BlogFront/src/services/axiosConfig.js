@@ -16,6 +16,8 @@ const axiosInstance = axios.create();
 // login would otherwise emit auth:logout. Change-password is intentionally not
 // in this list because it requires an authenticated session.
 const SILENT_401_URLS = new Set([
+    API_ENDPOINTS.AUTH.REGISTER,
+    API_ENDPOINTS.AUTH.CONFIRM_EMAIL,
     API_ENDPOINTS.AUTH.LOGIN,
     API_ENDPOINTS.AUTH.FORGOT_PASSWORD,
     API_ENDPOINTS.AUTH.RESET_PASSWORD,
