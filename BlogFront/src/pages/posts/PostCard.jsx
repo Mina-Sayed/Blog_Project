@@ -38,6 +38,10 @@ export function PostCard({ post, canDelete, onOpen, onDelete }) {
       <div className="flex flex-wrap items-center gap-2">
         {post.categoryName ? <Badge variant="accent">{post.categoryName}</Badge> : null}
 
+        {post.status === 'Draft' ? (
+          <Badge variant="warning">{t('posts.draftBadge')}</Badge>
+        ) : null}
+
         {readingTime ? (
           <span className="inline-flex items-center gap-1 font-mono text-2xs uppercase tracking-[0.14em] text-ink-muted">
             <Clock3 aria-hidden="true" className="size-3.5" />

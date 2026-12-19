@@ -150,7 +150,7 @@ export default function PublicHome() {
                 <PostCard
                   post={post}
                   canDelete={false}
-                  onOpen={() => navigate(`/posts/${post.id}`)}
+                  onOpen={() => navigate(`/posts/${post.slug || post.id}`)}
                 />
               </li>
             ))}
